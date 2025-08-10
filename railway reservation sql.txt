@@ -1,0 +1,139 @@
+SQL> CREATE TABLE users (
+  2      user_id NUMBER PRIMARY KEY,
+  3      username VARCHAR2(30) UNIQUE NOT NULL,
+  4      password VARCHAR2(30) NOT NULL
+  5  );
+
+Table created.
+
+SQL> CREATE TABLE trains (
+  2      train_id NUMBER PRIMARY KEY,
+  3      train_name VARCHAR2(50),
+  4      source VARCHAR2(50),
+  5      destination VARCHAR2(50),
+  6      total_seats NUMBER
+  7  );
+
+Table created.
+
+SQL> CREATE TABLE train_schedule (
+  2      schedule_id NUMBER PRIMARY KEY,
+  3      train_id NUMBER REFERENCES trains(train_id),
+  4      travel_date DATE,
+  5      seats_available NUMBER
+  6  );
+
+Table created.
+
+SQL> CREATE TABLE passengers (
+  2      passenger_id NUMBER PRIMARY KEY,
+  3      name VARCHAR2(50),
+  4      age NUMBER,
+  5      gender VARCHAR2(10)
+  6  );
+
+Table created.
+
+SQL> CREATE TABLE reservations (
+  2      reservation_id NUMBER PRIMARY KEY,
+  3      user_id NUMBER REFERENCES users(user_id),
+  4      passenger_id NUMBER REFERENCES passengers(passenger_id),
+  5      schedule_id NUMBER REFERENCES train_schedule(schedule_id),
+  6      booking_date DATE,
+  7      status VARCHAR2(20)
+  8  );
+
+Table created.
+
+SQL> INSERT INTO trains VALUES (101, 'Intercity Express', 'Hyderabad', 'Bangalore', 50);
+
+1 row created.
+
+SQL> INSERT INTO trains VALUES (102, 'Shatabdi Express', 'Delhi', 'Chandigarh', 40);
+
+1 row created.
+
+SQL> INSERT INTO trains VALUES (103, 'Chennai Express', 'Chennai', 'Mumbai', 60);
+
+1 row created.
+
+SQL> INSERT INTO train_schedule VALUES (201, 101, TO_DATE('2025-07-25', 'YYYY-MM-DD'), 50);
+
+1 row created.
+
+SQL> INSERT INTO train_schedule VALUES (202, 102, TO_DATE('2025-07-26', 'YYYY-MM-DD'), 40);
+
+1 row created.
+
+SQL> INSERT INTO train_schedule VALUES (203, 103, TO_DATE('2025-07-27', 'YYYY-MM-DD'), 60);
+
+1 row created.
+
+SQL> COMMIT;
+
+Commit complete.
+
+SQL> CREATE OR REPLACE TRIGGER reduce_seats
+  2  AFTER INSERT ON reservations
+  3  FOR EACH ROW
+  4  BEGIN
+  5      UPDATE train_schedule
+  6      SET seats_available = seats_available - 1
+  7      WHERE schedule_id = :NEW.schedule_id;
+  8  END;
+  9  /
+
+Trigger created.
+
+SQL> CREATE OR REPLACE TRIGGER delete_passenger_on_cancel
+  2  AFTER DELETE ON reservations
+  3  FOR EACH ROW
+  4  BEGIN
+  5      DELETE FROM passengers WHERE passenger_id = :OLD.passenger_id;
+  6  END;
+  7  /
+
+Trigger created.
+
+SQL> CREATE TABLE cancelled_tickets (
+  2      cancel_id NUMBER PRIMARY KEY,
+  3      reservation_id NUMBER REFERENCES reservations(reservation_id),
+  4      cancel_date DATE,
+  5      reason VARCHAR2(100)
+  6  );
+
+Table created.
+
+SQL> CREATE OR REPLACE TRIGGER trg_restore_seats
+  2  AFTER INSERT ON cancelled_tickets
+  3  FOR EACH ROW
+  4  BEGIN
+  5      UPDATE train_schedule
+  6      SET seats_available = seats_available + 1
+  7      WHERE schedule_id = (
+  8          SELECT schedule_id FROM reservations
+  9          WHERE reservation_id = :NEW.reservation_id
+ 10      );
+ 11  END;
+ 12  /
+
+Trigger created.
+
+SQL> CREATE TABLE notifications (
+  2      notif_id NUMBER PRIMARY KEY,
+  3      user_id NUMBER REFERENCES users(user_id),
+  4      message VARCHAR2(200),
+  5      sent_time DATE
+  6  );
+
+Table created.
+
+-- Admin table (only 1 row)
+CREATE TABLE admin_user (
+  username VARCHAR2(50) PRIMARY KEY,
+  password VARCHAR2(50) NOT NULL
+);
+
+-- Insert default admin
+INSERT INTO admin_user VALUES ('admin', 'admin123');
+COMMIT;
